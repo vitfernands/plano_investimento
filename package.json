@@ -1,0 +1,13 @@
+{
+  "name": "webdev2-vitor",
+  "scripts": {
+    "dev": "bun run --hot index.ts"
+  },
+  "dependencies": {
+    "arktype": "^2.2.9",
+    "hono": "^4.13.16"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  }
+}

@@ -34,7 +34,7 @@ export async function createUser(c: Context) {
 
 export const listAll = (c: Context) => {
   const data = db.query(`
-    SELECT * FROM usuarios  
+    SELECT cd_usuario, nm_usuario, email, ativo, dt_criacao FROM usuarios
   `).all()
   return c.json(data)
 }

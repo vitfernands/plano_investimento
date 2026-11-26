@@ -4,7 +4,7 @@ import { usuarioLogado } from "./authController"
 
 const campos_plano = `
   cd_plano_investimento, ds_plano, ano_plano, dt_criacao,
-  dt_modificacao, usuario_criacao, ativo
+  dt_modificacao, usuario_criacao, usuario_modificacao, ativo
 `
 
 function planoExiste(cdPlano: number) {
@@ -12,7 +12,7 @@ function planoExiste(cdPlano: number) {
 
     const data = db.query(`
         SELECT 1
-        FROM plano_investimento
+        FROM planos_investimento
         WHERE cd_plano_investimento = :cd_plano    
     `).get({
         ":cd_plano": cdPlano
@@ -36,19 +36,19 @@ export async function createPlano(c: Context) {
     if(!ano_plano || isNaN(ano_plano)) return c.json({ erro: "Ano do plano deve ser informado" }, 400)
 
     const data = db.query(`
-        INSERT INTO plano_investimento(ds_plano, ano_plano, usuario_criacao) 
-        VALUES (:ds_plano, ano_plano)
+        INSERT INTO planos_investimento(ds_plano, ano_plano, usuario_criacao) 
+        VALUES (:ds_plano, :ano_plano, :usuario_criacao)
         RETURNING ${campos_plano}
     `).get({
         ":ds_plano": ds_plano,
         ":ano_plano": ano_plano,
-        ":usuario_criacao": usuario
+        ":usuario_criacao": usuario.cd_usuario
     })
 
     return c.json(data, 201)
 }
 
-export async function getPlanos(c: Context) {
+export function getPlanos(c: Context) {
     const ativo = c.req.query("ativo")
 
     if (ativo !== undefined && ativo !== "S" && ativo !== "N")
@@ -57,18 +57,17 @@ export async function getPlanos(c: Context) {
     const data = db.query(`
         SELECT 
             ${campos_plano}
-        FROM planos_investimento    
+        FROM planos_investimento
+        WHERE (:ativo IS NULL OR ativo = :ativo)
     `).all({ ":ativo": ativo ?? null })
 
     return c.json(data, 200)
 }
 
-export async function getPlano(c: Context) {
-    const body = await c.req.json()
+export function getPlano(c: Context) {
+    const cdPlano = Number(c.req.param("cd_plano"))
 
-    const cdPlano = body.cd_plano_investimento
-
-    if(!planoExiste(body.cd_plano)) return c.json({ erro: "Código de plano não encontrado" })
+    if(!planoExiste(cdPlano)) return c.json({ erro: "Código de plano não encontrado" }, 404)
     
     const data = db.query(`
         SELECT 
@@ -79,8 +78,6 @@ export async function getPlano(c: Context) {
         ":cd_plano_investimento": cdPlano
     })
 
-    if(!data) return c.json({ erro: 'Plano com o código informado não encontrado' }, 404)
-
     return c.json(data, 200)
 }
 
@@ -88,50 +85,55 @@ export async function updatePlano(c: Context) {
     const usuario = usuarioLogado(c)
     if (!usuario) return c.json({ erro: "usuário não logado" }, 401)
 
+    const cdPlano = Number(c.req.param("cd_plano"))
+
+    if(!planoExiste(cdPlano)) return c.json({ erro: "Código de plano não encontrado" }, 404)
+
     const body = await c.req.json()
 
-    const cdPlano = body.cd_plano_investimento
-
-    if(!planoExiste(body.cd_plano)) return c.json({ erro: "Código de plano não encontrado" })
-
-    if(!body.ds_plano && !body.ano_plano && isNaN(body.ano_plano) && !body.ativo && body.ativo !== 'N' && body.ativo !== 'S') 
-        return c.json(({ erro: "Dados não informados corretamente" }))
+    if(!body.ds_plano && !body.ano_plano && !body.ativo) 
+        return c.json({ erro: "informe ds_plano, ano_plano e/ou ativo para atualizar" }, 400)
 
     const data = db.query(`
-        UPDATE plano_investimento(
-            ds_plano,
-            ano_plano,
-            dt_modificacao,
-            ativo
-        ) VALUES(
-            :ds_plano,
-            :ano_plano,
-            CURRENT_TIMESTAMP,
-            :ativo
-        )
+        UPDATE planos_investimento SET
+            ds_plano            = COALESCE(:ds_plano, ds_plano),
+            ano_plano           = COALESCE(:ano_plano, ano_plano),
+            ativo               = COALESCE(:ativo, ativo),
+            usuario_modificacao = :usuario_modificacao,
+            dt_modificacao      = CURRENT_TIMESTAMP
+        WHERE cd_plano_investimento = :cd_plano
         RETURNING ${campos_plano}
     `).get({
-        ":ds_plano"           : body.ds_plano,
-        ":ativo"              : body.ativo,
-        ":usuario_modificacao": usuario
+        ":cd_plano"           : cdPlano,
+        ":ds_plano"           : body.ds_plano ?? null,
+        ":ano_plano"          : body.ano_plano ?? null,
+        ":ativo"              : body.ativo ?? null,
+        ":usuario_modificacao": usuario.cd_usuario
     })
 
     return c.json(data, 200)
 }
 
-export async function deletePlano(c: Context) {
+export function deletePlano(c: Context) {
     const usuario = usuarioLogado(c)
     if (!usuario) return c.json({ erro: "usuário não logado" }, 401)
 
-    const body = await c.req.json()
+    const cdPlano = Number(c.req.param("cd_plano"))
 
-    if(!planoExiste(body.cd_plano)) return c.json({ erro: "Código de plano não encontrado" })
+    if(!planoExiste(cdPlano)) return c.json({ erro: "Código de plano não encontrado" }, 404)
 
+    // Inativa o plano (igual ao item), pois ele pode ter itens vinculados
     const data = db.query(`
-        DELETE FROM plano_investimento WHERE cd_plano_investimento = :cd_plano    
+        UPDATE planos_investimento SET
+            ativo               = 'N',
+            usuario_modificacao = :usuario_modificacao,
+            dt_modificacao      = CURRENT_TIMESTAMP
+        WHERE cd_plano_investimento = :cd_plano
+        RETURNING ${campos_plano}
     `).get({
-        ":cd_plano": body.cd_plano_investimento
+        ":cd_plano"           : cdPlano,
+        ":usuario_modificacao": usuario.cd_usuario
     })
 
-    return c.json(data, 200)
+    return c.json({ msg: "plano inativado", plano: data }, 200)
 }

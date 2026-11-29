@@ -5,6 +5,7 @@ import { route as item } from './itemRoutes'
 import { route as centroCusto } from './centrosCustoRoutes'
 import { route as plano } from './planosInvestimentoRoutes'
 import { route as itemPlano } from './itensPlanoInvestimentoRoutes'
+import { route as entrega } from './entregaRoute'
 
 export const routes = new Hono()
 routes.route('/', auth)
@@ -13,3 +14,4 @@ routes.route('/', item)
 routes.route('/', centroCusto)
 routes.route('/', plano)
 routes.route('/', itemPlano)
+routes.route('/', entrega)

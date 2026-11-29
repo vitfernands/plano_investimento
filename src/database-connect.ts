@@ -10,7 +10,7 @@ db.run(`
     nm_usuario   TEXT    NOT NULL,
     email        TEXT    NOT NULL UNIQUE,
     senha_hash   TEXT    NOT NULL,
-    ativo        INTEGER NOT NULL DEFAULT 'S' CHECK (ativo IN ('S', 'N')),
+    ativo        TEXT NOT NULL DEFAULT 'S' CHECK (ativo IN ('S', 'N')),
     dt_criacao   TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
 `);
@@ -23,7 +23,7 @@ db.run(`
     dt_modificacao         TEXT,
     usuario_criacao        INTEGER NOT NULL REFERENCES usuarios (cd_usuario),
     usuario_modificacao    INTEGER REFERENCES usuarios (cd_usuario),
-    ativo                  INTEGER NOT NULL DEFAULT 'S' CHECK (ativo IN ('S', 'N'))
+    ativo                  TEXT NOT NULL DEFAULT 'S' CHECK (ativo IN ('S', 'N'))
   );
 `);
 
@@ -36,7 +36,7 @@ db.run(`
     dt_modificacao         TEXT,
     usuario_criacao        INTEGER NOT NULL REFERENCES usuarios (cd_usuario),
     usuario_modificacao    INTEGER REFERENCES usuarios (cd_usuario),
-    ativo                  INTEGER NOT NULL DEFAULT 'S' CHECK (ativo IN ('S', 'N'))
+    ativo                  TEXT NOT NULL DEFAULT 'S' CHECK (ativo IN ('S', 'N'))
   );
 `);
 
@@ -48,7 +48,7 @@ db.run(`
     dt_modificacao         TEXT,
     usuario_criacao        INTEGER NOT NULL REFERENCES usuarios (cd_usuario),
     usuario_modificacao    INTEGER REFERENCES usuarios (cd_usuario),
-    ativo                  INTEGER NOT NULL DEFAULT 'S' CHECK (ativo IN ('S', 'N'))
+    ativo                  TEXT NOT NULL DEFAULT 'S' CHECK (ativo IN ('S', 'N'))
   );
 `);
 

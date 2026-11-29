@@ -16,7 +16,7 @@ export async function createUser(c: Context) {
   
   if(exists) return c.json({ erro: 'email já cadastrado' }, 400)
 
-  // Insere o usuário no banco
+  // Inserur o usuario no banco
 
   const senha_hash = await Bun.password.hash(body.senha)
   const data = db.query(`
@@ -40,7 +40,7 @@ export const listAll = (c: Context) => {
 }
 
 export function listOne(c: Context) {
-  const cd_usuario = Number(c.req.param("cd_usuario")) // Converte para Number, para evitar o erro de Undefined
+  const cd_usuario = Number(c.req.param("cd_usuario")) // Converte para Number, pois estava dando erro de Undefined
   const data = db.query(`
     SELECT cd_usuario, nm_usuario, email, ativo, dt_criacao FROM usuarios
     WHERE cd_usuario=:cd_usuario
@@ -62,8 +62,6 @@ export const deleteOne = (c: Context) => {
     .get({ ":cd_usuario": cd_usuario })
   if (!exists)
     return c.json({ erro: "usuário não encontrado" }, 404)
-
-  // Apagar o usuário
 
   let data: any
   try {

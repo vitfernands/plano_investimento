@@ -1,11 +1,814 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Plano de Investimento</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --fundo: #f8f6f1;
+      --painel: #fdfcf9;
+      --texto: #141414;
+      --suave: #6b675f;
+      --borda: #d8d4ca;
+      --linha: #e7e3da;
+      --erro: #a23a2a;
+      --ok: #2f6b3a;
+      --raio: 4px;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      background: var(--fundo);
+      color: var(--texto);
+      font-family: 'DM Sans', system-ui, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    input, select, textarea, button { font: inherit; color: inherit; }
+
+    /* Topo e abas */
+    .topo {
+      display: flex;
+      align-items: center;
+      gap: 36px;
+      padding: 0 32px;
+      height: 60px;
+      border-bottom: 1px solid var(--borda);
+      background: var(--fundo);
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    .marca { font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
+    #abas { display: flex; gap: 4px; flex: 1; overflow-x: auto; }
+    #abas button {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      padding: 0 10px;
+      height: 59px;
+      color: var(--suave);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    #abas button:hover { color: var(--texto); }
+    #abas button.ativa { color: var(--texto); border-bottom-color: var(--texto); }
+    .usuario { display: flex; gap: 14px; align-items: center; font-size: 14px; color: var(--suave); white-space: nowrap; }
+
+    main { max-width: 1180px; margin: 0 auto; padding: 32px; }
+    h2 { font-size: 22px; font-weight: 700; margin: 0 0 18px; letter-spacing: -0.01em; }
+
+    /* Formulários */
+    .painel {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: flex-end;
+      padding: 16px;
+      margin-bottom: 24px;
+      background: var(--painel);
+      border: 1px solid var(--borda);
+      border-radius: 6px;
+    }
+    .painel label { flex: 1 1 180px; }
+    .painel label.curto { flex: 0 0 120px; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--suave); }
+    input, select, textarea {
+      background: #fff;
+      border: 1px solid var(--borda);
+      border-radius: var(--raio);
+      padding: 8px 10px;
+      color: var(--texto);
+      min-width: 0;
+    }
+    textarea { resize: vertical; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--texto); }
+    .botoes { display: flex; gap: 8px; }
+
+    button {
+      background: var(--texto);
+      color: var(--fundo);
+      border: 1px solid var(--texto);
+      border-radius: var(--raio);
+      padding: 8px 14px;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { opacity: .85; }
+    button:disabled { opacity: .35; cursor: default; }
+    button.sec { background: transparent; color: var(--texto); border-color: var(--borda); }
+    button.sec:hover:not(:disabled) { border-color: var(--texto); opacity: 1; }
+    button.mini { padding: 3px 9px; font-size: 13px; }
+    button.link { background: none; border: none; padding: 0; color: var(--texto); text-decoration: underline; }
+
+    .filtros { display: flex; gap: 12px; margin-bottom: 12px; }
+    .filtros label { flex-direction: row; align-items: center; gap: 8px; }
+
+    /* Tabelas */
+    .tabela { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--linha); vertical-align: middle; }
+    th { font-weight: 500; font-size: 13px; color: var(--suave); border-bottom-color: var(--borda); }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    td.acoes { text-align: right; white-space: nowrap; }
+    td.acoes button + button { margin-left: 4px; }
+    td.vazio { text-align: center; color: var(--suave); padding: 28px; }
+    tr.editando td { background: #f1eee6; }
+
+    .tag {
+      display: inline-block;
+      font-size: 12px;
+      padding: 1px 8px;
+      border: 1px solid currentColor;
+      border-radius: 3px;
+      color: var(--ok);
+    }
+    .tag.off { color: var(--suave); }
+    .tag.revog { color: var(--erro); }
+
+    .progresso { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+    .barra { width: 70px; height: 4px; background: var(--linha); border-radius: 2px; overflow: hidden; }
+    .barra span { display: block; height: 100%; background: var(--texto); }
+
+    /* Aviso */
+    .aviso {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      max-width: 380px;
+      padding: 10px 14px;
+      background: var(--painel);
+      border: 1px solid currentColor;
+      border-radius: var(--raio);
+      font-size: 14px;
+      z-index: 10;
+    }
+    .aviso.ok { color: var(--ok); }
+    .aviso.erro { color: var(--erro); }
+
+    /* Diálogo */
+    dialog {
+      width: min(440px, 92vw);
+      padding: 24px;
+      background: var(--fundo);
+      color: var(--texto);
+      border: 1px solid var(--texto);
+      border-radius: 6px;
+    }
+    dialog.largo { width: min(760px, 94vw); }
+    dialog::backdrop { background: rgba(20, 20, 20, .35); }
+    dialog h3 { margin: 0 0 14px; font-size: 18px; }
+    #dlgCorpo { display: flex; flex-direction: column; gap: 14px; }
+    .info { margin: 0; font-size: 14px; color: var(--suave); }
+    .info b { color: var(--texto); font-weight: 500; }
+    .erro-dlg { margin: 12px 0 0; color: var(--erro); font-size: 14px; }
+    .acoes-dlg { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+  </style>
 </head>
 <body>
-    
+  <header class="topo">
+    <span class="marca">Plano de Investimento</span>
+    <nav id="abas">
+      <button data-aba="itensPlano">Itens do plano</button>
+      <button data-aba="planos">Planos</button>
+      <button data-aba="centros">Centros de custo</button>
+      <button data-aba="itens">Itens</button>
+      <button data-aba="usuarios">Usuários</button>
+    </nav>
+    <div class="usuario">
+      <span id="nomeUsuario"></span>
+      <button class="link" id="sair">Sair</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Itens do plano: vínculo plano x centro de custo x item, com entregas e revogações -->
+    <section id="aba-itensPlano" hidden>
+      <h2>Itens do plano</h2>
+
+      <form id="formItemPlano" class="painel">
+        <label>Plano
+          <select name="cd_plano_investimento" required></select>
+        </label>
+        <label>Centro de custo
+          <select name="cd_centro_custo" required></select>
+        </label>
+        <label>Item
+          <select name="cd_item" required></select>
+        </label>
+        <label class="curto">Qtd. total
+          <input type="number" name="qtd_total" min="1" step="1" required>
+        </label>
+        <div class="botoes"><button type="submit">Adicionar</button></div>
+      </form>
+
+      <div class="filtros">
+        <label>Filtrar por plano
+          <select id="filtroPlano"><option value="">Todos</option></select>
+        </label>
+      </div>
+
+      <div class="tabela">
+        <table>
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Plano</th>
+              <th>Centro de custo</th>
+              <th>Item</th>
+              <th class="num">Total</th>
+              <th class="num">Disponível</th>
+              <th class="num">Entregue</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tbItensPlano"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Cadastros simples: montados pelo JavaScript a partir da configuração -->
+    <section id="aba-planos" data-chave="planos" hidden></section>
+    <section id="aba-centros" data-chave="centros" hidden></section>
+    <section id="aba-itens" data-chave="itens" hidden></section>
+    <section id="aba-usuarios" data-chave="usuarios" hidden></section>
+  </main>
+
+  <div id="aviso" class="aviso" hidden></div>
+
+  <dialog id="dialogo">
+    <form id="formDialogo">
+      <h3 id="dlgTitulo"></h3>
+      <div id="dlgCorpo"></div>
+      <p id="dlgErro" class="erro-dlg" hidden></p>
+      <div class="acoes-dlg">
+        <button type="button" class="sec" id="dlgFechar">Fechar</button>
+        <button type="submit" id="dlgOk">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    // ---------- Utilitários ----------
+    const $ = s => document.querySelector(s)
+
+    const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
+    ))
+
+    // O SQLite grava CURRENT_TIMESTAMP em UTC
+    const dataHora = s => s ? new Date(s.replace(" ", "T") + "Z").toLocaleString("pt-BR") : ""
+
+    const situacao = ativo => ativo === "S"
+      ? '<span class="tag">Ativo</span>'
+      : '<span class="tag off">Inativo</span>'
+
+    let avisoTimer
+    function aviso(texto, tipo = "ok") {
+      const el = $("#aviso")
+      el.textContent = texto
+      el.className = "aviso " + tipo
+      el.hidden = false
+      clearTimeout(avisoTimer)
+      avisoTimer = setTimeout(() => el.hidden = true, 4000)
+    }
+
+    function mensagemErro(dados) {
+      if (!dados) return "Erro na requisição"
+      if (typeof dados === "string") return dados
+      return dados.erro || dados.msg || "Erro na requisição"
+    }
+
+    async function api(metodo, url, body) {
+      const resp = await fetch(url, {
+        method: metodo,
+        headers: body ? { "Content-Type": "application/json" } : {},
+        body: body ? JSON.stringify(body) : undefined
+      })
+      let dados = null
+      try { dados = await resp.json() } catch {}
+      if (resp.status === 401) {
+        location.href = "/"
+        throw new Error("Sessão expirada, faça login novamente")
+      }
+      if (!resp.ok) throw new Error(mensagemErro(dados))
+      return dados
+    }
+
+    // ---------- Diálogo genérico ----------
+    let acaoDialogo = null
+
+    function abrirDialogo({ titulo, corpo, textoOk = "Confirmar", aoConfirmar = null, largo = false }) {
+      $("#dlgTitulo").textContent = titulo
+      $("#dlgCorpo").innerHTML = corpo
+      $("#dlgErro").hidden = true
+      $("#dlgOk").hidden = !aoConfirmar
+      $("#dlgOk").textContent = textoOk
+      $("#dialogo").classList.toggle("largo", largo)
+      acaoDialogo = aoConfirmar
+      $("#dialogo").showModal()
+      $("#dlgCorpo").querySelector("input, select, textarea")?.focus()
+    }
+
+    $("#dlgFechar").addEventListener("click", () => $("#dialogo").close())
+
+    $("#formDialogo").addEventListener("submit", async e => {
+      e.preventDefault()
+      if (!acaoDialogo) return
+      const botao = $("#dlgOk")
+      botao.disabled = true
+      try {
+        await acaoDialogo(e.target)
+        $("#dialogo").close()
+      } catch (err) {
+        $("#dlgErro").textContent = err.message
+        $("#dlgErro").hidden = false
+      } finally {
+        botao.disabled = false
+      }
+    })
+
+    // ---------- Dados em memória ----------
+    const dados = { planos: [], centros: [], itens: [], usuarios: [], itensPlano: [] }
+
+    const nomePlano  = cd => { const p = dados.planos.find(x => x.cd_plano_investimento === cd); return p ? `${p.ds_plano} (${p.ano_plano})` : `#${cd}` }
+    const nomeCentro = cd => dados.centros.find(x => x.cd_centro_custo === cd)?.ds_centro_custo ?? `#${cd}`
+    const nomeItem   = cd => dados.itens.find(x => x.cd_item === cd)?.ds_item ?? `#${cd}`
+    const nomeUser   = cd => dados.usuarios.find(x => x.cd_usuario === cd)?.nm_usuario ?? `#${cd}`
+
+    // ---------- Cadastros simples (planos, centros, itens, usuários) ----------
+    const CADASTROS = {
+      planos: {
+        titulo: "Planos",
+        url: "/planos",
+        id: "cd_plano_investimento",
+        campos: [
+          { nome: "ds_plano", label: "Descrição" },
+          { nome: "ano_plano", label: "Ano", tipo: "number", curto: true }
+        ],
+        colunas: [
+          ["cd_plano_investimento", "Código"],
+          ["ds_plano", "Descrição"],
+          ["ano_plano", "Ano"],
+          ["ativo", "Situação", situacao]
+        ]
+      },
+      centros: {
+        titulo: "Centros de custo",
+        url: "/centroCusto",
+        id: "cd_centro_custo",
+        campos: [{ nome: "ds_centro_custo", label: "Descrição" }],
+        colunas: [
+          ["cd_centro_custo", "Código"],
+          ["ds_centro_custo", "Descrição"],
+          ["ativo", "Situação", situacao]
+        ]
+      },
+      itens: {
+        titulo: "Itens",
+        url: "/item",
+        id: "cd_item",
+        campos: [{ nome: "ds_item", label: "Descrição" }],
+        colunas: [
+          ["cd_item", "Código"],
+          ["ds_item", "Descrição"],
+          ["ativo", "Situação", situacao]
+        ]
+      },
+      usuarios: {
+        titulo: "Usuários",
+        url: "/usuarios",
+        id: "cd_usuario",
+        excluir: true,
+        campos: [
+          { nome: "nm_usuario", label: "Nome" },
+          { nome: "email", label: "E-mail", tipo: "email" },
+          { nome: "senha", label: "Senha", tipo: "password", opcionalNaEdicao: true }
+        ],
+        colunas: [
+          ["cd_usuario", "Código"],
+          ["nm_usuario", "Nome"],
+          ["email", "E-mail"],
+          ["ativo", "Situação", situacao],
+          ["dt_criacao", "Criado em", v => esc(dataHora(v))]
+        ]
+      }
+    }
+
+    const editando = {}
+
+    function montarCadastro(chave) {
+      const cfg = CADASTROS[chave]
+      $(`#aba-${chave}`).innerHTML = `
+        <h2>${cfg.titulo}</h2>
+        <form class="painel" data-cadastro="${chave}">
+          ${cfg.campos.map(c => `
+            <label class="${c.curto ? "curto" : ""}">${c.label}
+              <input name="${c.nome}" type="${c.tipo || "text"}" required>
+            </label>`).join("")}
+          <div class="botoes">
+            <button type="submit">Adicionar</button>
+            <button type="button" class="sec" data-cancelar hidden>Cancelar</button>
+          </div>
+        </form>
+        <div class="tabela">
+          <table>
+            <thead><tr>${cfg.colunas.map(c => `<th>${c[1]}</th>`).join("")}<th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>`
+    }
+
+    function renderCadastro(chave) {
+      const cfg = CADASTROS[chave]
+      const tbody = $(`#aba-${chave} tbody`)
+      const lista = dados[chave]
+
+      if (!lista.length) {
+        tbody.innerHTML = `<tr><td colspan="${cfg.colunas.length + 1}" class="vazio">Nenhum registro cadastrado</td></tr>`
+        return
+      }
+
+      tbody.innerHTML = lista.map(r => {
+        const id = r[cfg.id]
+        return `
+          <tr class="${editando[chave] === id ? "editando" : ""}">
+            ${cfg.colunas.map(([campo, , fmt]) => `<td>${fmt ? fmt(r[campo]) : esc(r[campo])}</td>`).join("")}
+            <td class="acoes">
+              <button class="mini sec" data-acao="editar" data-id="${id}">Editar</button>
+              <button class="mini sec" data-acao="ativo" data-id="${id}">${r.ativo === "S" ? "Inativar" : "Ativar"}</button>
+              ${cfg.excluir ? `<button class="mini sec" data-acao="excluir" data-id="${id}">Excluir</button>` : ""}
+            </td>
+          </tr>`
+      }).join("")
+    }
+
+    async function carregarCadastro(chave) {
+      dados[chave] = await api("GET", CADASTROS[chave].url)
+      renderCadastro(chave)
+    }
+
+    function formCadastro(chave) {
+      return $(`#aba-${chave} form`)
+    }
+
+    function editarRegistro(chave, id) {
+      const cfg = CADASTROS[chave]
+      const registro = dados[chave].find(r => r[cfg.id] === id)
+      if (!registro) return
+      const form = formCadastro(chave)
+
+      for (const c of cfg.campos) {
+        const input = form.elements[c.nome]
+        input.value = c.tipo === "password" ? "" : (registro[c.nome] ?? "")
+        if (c.opcionalNaEdicao) {
+          input.required = false
+          input.placeholder = "deixe vazio para manter"
+        }
+      }
+
+      editando[chave] = id
+      form.querySelector('button[type="submit"]').textContent = "Salvar alterações"
+      form.querySelector("[data-cancelar]").hidden = false
+      renderCadastro(chave)
+      form.elements[cfg.campos[0].nome].focus()
+    }
+
+    function cancelarEdicao(chave) {
+      const cfg = CADASTROS[chave]
+      const form = formCadastro(chave)
+      form.reset()
+      for (const c of cfg.campos) {
+        form.elements[c.nome].required = true
+        form.elements[c.nome].placeholder = ""
+      }
+      editando[chave] = null
+      form.querySelector('button[type="submit"]').textContent = "Adicionar"
+      form.querySelector("[data-cancelar]").hidden = true
+      renderCadastro(chave)
+    }
+
+    async function salvarCadastro(chave) {
+      const cfg = CADASTROS[chave]
+      const form = formCadastro(chave)
+      const id = editando[chave]
+      const body = {}
+
+      // Só envia o que foi preenchido (na edição, campos vazios ficam como estão)
+      for (const c of cfg.campos) {
+        const bruto = form.elements[c.nome].value
+        const valor = c.tipo === "password" ? bruto : bruto.trim()
+        if (valor === "") continue
+        body[c.nome] = c.tipo === "number" ? Number(valor) : valor
+      }
+
+      try {
+        if (id) {
+          await api("PUT", `${cfg.url}/${id}`, body)
+          aviso("Registro atualizado")
+        } else {
+          await api("POST", cfg.url, body)
+          aviso("Registro adicionado")
+        }
+        cancelarEdicao(chave)
+        await carregarCadastro(chave)
+      } catch (err) {
+        aviso(err.message, "erro")
+      }
+    }
+
+    async function alternarAtivo(chave, id) {
+      const cfg = CADASTROS[chave]
+      const registro = dados[chave].find(r => r[cfg.id] === id)
+      const novo = registro.ativo === "S" ? "N" : "S"
+      try {
+        await api("PUT", `${cfg.url}/${id}`, { ativo: novo })
+        aviso(novo === "S" ? "Registro ativado" : "Registro inativado")
+        await carregarCadastro(chave)
+      } catch (err) {
+        aviso(err.message, "erro")
+      }
+    }
+
+    async function excluirRegistro(chave, id) {
+      if (!confirm("Excluir este registro? Essa ação não pode ser desfeita.")) return
+      try {
+        await api("DELETE", `${CADASTROS[chave].url}/${id}`)
+        aviso("Registro excluído")
+        await carregarCadastro(chave)
+      } catch (err) {
+        aviso(err.message, "erro")
+      }
+    }
+
+    // Eventos dos cadastros (delegação, pois o HTML é montado via JS)
+    document.addEventListener("submit", e => {
+      const chave = e.target.dataset.cadastro
+      if (!chave) return
+      e.preventDefault()
+      salvarCadastro(chave)
+    })
+
+    document.addEventListener("click", e => {
+      const secao = e.target.closest("section[data-chave]")
+      if (!secao) return
+      const chave = secao.dataset.chave
+
+      if (e.target.matches("[data-cancelar]")) return cancelarEdicao(chave)
+
+      const botao = e.target.closest("button[data-acao]")
+      if (!botao) return
+      const id = Number(botao.dataset.id)
+      if (botao.dataset.acao === "editar") editarRegistro(chave, id)
+      if (botao.dataset.acao === "ativo") alternarAtivo(chave, id)
+      if (botao.dataset.acao === "excluir") excluirRegistro(chave, id)
+    })
+
+    // ---------- Itens do plano ----------
+    function preencherSelect(select, lista, campoId, texto, { apenasAtivos = false, opcaoVazia = null } = {}) {
+      const atual = select.value
+      const opcoes = (apenasAtivos ? lista.filter(r => r.ativo === "S") : lista)
+        .map(r => `<option value="${r[campoId]}">${esc(texto(r))}</option>`)
+      select.innerHTML = (opcaoVazia !== null ? `<option value="">${opcaoVazia}</option>` : "") + opcoes.join("")
+      if ([...select.options].some(o => o.value === atual)) select.value = atual
+    }
+
+    async function carregarApoio() {
+      const [planos, centros, itens, usuarios] = await Promise.all([
+        api("GET", "/planos"),
+        api("GET", "/centroCusto"),
+        api("GET", "/item"),
+        api("GET", "/usuarios")
+      ])
+      Object.assign(dados, { planos, centros, itens, usuarios })
+
+      const f = $("#formItemPlano")
+      const txtPlano = p => `${p.ds_plano} (${p.ano_plano})`
+      preencherSelect(f.cd_plano_investimento, planos, "cd_plano_investimento", txtPlano, { apenasAtivos: true, opcaoVazia: "Selecione" })
+      preencherSelect(f.cd_centro_custo, centros, "cd_centro_custo", c => c.ds_centro_custo, { apenasAtivos: true, opcaoVazia: "Selecione" })
+      preencherSelect(f.cd_item, itens, "cd_item", i => i.ds_item, { apenasAtivos: true, opcaoVazia: "Selecione" })
+      preencherSelect($("#filtroPlano"), planos, "cd_plano_investimento", txtPlano, { opcaoVazia: "Todos" })
+    }
+
+    async function carregarItensPlano() {
+      const plano = $("#filtroPlano").value
+      dados.itensPlano = await api("GET", "/itensPlano" + (plano ? `?cd_plano=${plano}` : ""))
+      renderItensPlano()
+    }
+
+    function renderItensPlano() {
+      const tbody = $("#tbItensPlano")
+      if (!dados.itensPlano.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="vazio">Nenhum item vinculado</td></tr>`
+        return
+      }
+
+      tbody.innerHTML = dados.itensPlano.map(ip => {
+        const pct = ip.qtd_total ? Math.round(ip.qtd_entregue / ip.qtd_total * 100) : 0
+        const id = ip.cd_item_plano
+        return `
+          <tr>
+            <td>${id}</td>
+            <td>${esc(nomePlano(ip.cd_plano_investimento))}</td>
+            <td>${esc(nomeCentro(ip.cd_centro_custo))}</td>
+            <td>${esc(nomeItem(ip.cd_item))}</td>
+            <td class="num">${ip.qtd_total}</td>
+            <td class="num">${ip.qtd_disponivel}</td>
+            <td class="num">
+              <div class="progresso">
+                ${ip.qtd_entregue}
+                <div class="barra" title="${pct}% entregue"><span style="width:${pct}%"></span></div>
+              </div>
+            </td>
+            <td class="acoes">
+              <button class="mini" data-ip="entregar" data-id="${id}" ${ip.qtd_disponivel ? "" : "disabled"}>Entregar</button>
+              <button class="mini sec" data-ip="revogar" data-id="${id}" ${ip.qtd_entregue ? "" : "disabled"}>Revogar</button>
+              <button class="mini sec" data-ip="historico" data-id="${id}">Histórico</button>
+              <button class="mini sec" data-ip="qtd" data-id="${id}">Qtd.</button>
+              <button class="mini sec" data-ip="excluir" data-id="${id}">Excluir</button>
+            </td>
+          </tr>`
+      }).join("")
+    }
+
+    function resumoItem(ip) {
+      return `<p class="info">
+        ${esc(nomeItem(ip.cd_item))} · ${esc(nomeCentro(ip.cd_centro_custo))}<br>
+        Total: <b>${ip.qtd_total}</b> · Disponível: <b>${ip.qtd_disponivel}</b> · Entregue: <b>${ip.qtd_entregue}</b>
+      </p>`
+    }
+
+    function abrirMovimento(ip, tipo) {
+      const entrega = tipo === "ENTREGA"
+      const maximo = entrega ? ip.qtd_disponivel : ip.qtd_entregue
+
+      abrirDialogo({
+        titulo: entrega ? "Registrar entrega" : "Registrar revogação",
+        textoOk: entrega ? "Registrar entrega" : "Registrar revogação",
+        corpo: `
+          ${resumoItem(ip)}
+          <label>Quantidade (máx. ${maximo})
+            <input name="qtd" type="number" min="1" max="${maximo}" step="1" required>
+          </label>
+          <label>Motivo${entrega ? " (opcional)" : ""}
+            <textarea name="motivo" rows="3" ${entrega ? "" : "required"}></textarea>
+          </label>`,
+        aoConfirmar: async form => {
+          const motivo = form.elements.motivo.value.trim()
+          if (!entrega && !motivo) throw new Error("Informe o motivo da revogação")
+
+          const body = { qtd_entregue: Number(form.elements.qtd.value) }
+          if (motivo) body.motivo_entrega = motivo
+
+          await api("POST", `/itensPlano/${ip.cd_item_plano}/${entrega ? "entregas" : "revogacoes"}`, body)
+          aviso(entrega ? "Entrega registrada" : "Revogação registrada")
+          await carregarItensPlano()
+        }
+      })
+    }
+
+    function abrirAlterarQtd(ip) {
+      abrirDialogo({
+        titulo: "Alterar quantidade total",
+        textoOk: "Salvar",
+        corpo: `
+          ${resumoItem(ip)}
+          <label>Nova quantidade total (mín. ${Math.max(1, ip.qtd_entregue)})
+            <input name="qtd_total" type="number" min="${Math.max(1, ip.qtd_entregue)}" step="1" value="${ip.qtd_total}" required>
+          </label>`,
+        aoConfirmar: async form => {
+          await api("PUT", `/itensPlano/${ip.cd_item_plano}`, { qtd_total: Number(form.elements.qtd_total.value) })
+          aviso("Quantidade atualizada")
+          await carregarItensPlano()
+        }
+      })
+    }
+
+    async function abrirHistorico(ip) {
+      try {
+        const movimentos = await api("GET", `/itensPlano/${ip.cd_item_plano}/entregas`)
+        const linhas = movimentos.length
+          ? movimentos.map(m => `
+              <tr>
+                <td>${esc(dataHora(m.dt_entregue))}</td>
+                <td>${m.tipo_entrega === "ENTREGA" ? '<span class="tag">Entrega</span>' : '<span class="tag revog">Revogação</span>'}</td>
+                <td class="num">${m.qtd_entregue}</td>
+                <td>${esc(nomeUser(m.usuario_entrega))}</td>
+                <td>${esc(m.motivo_entrega ?? "")}</td>
+              </tr>`).join("")
+          : `<tr><td colspan="5" class="vazio">Nenhuma movimentação registrada</td></tr>`
+
+        abrirDialogo({
+          titulo: "Histórico de movimentações",
+          largo: true,
+          corpo: `
+            ${resumoItem(ip)}
+            <div class="tabela">
+              <table>
+                <thead><tr><th>Data</th><th>Tipo</th><th class="num">Qtd.</th><th>Usuário</th><th>Motivo</th></tr></thead>
+                <tbody>${linhas}</tbody>
+              </table>
+            </div>`
+        })
+      } catch (err) {
+        aviso(err.message, "erro")
+      }
+    }
+
+    async function excluirItemPlano(ip) {
+      if (!confirm("Excluir este item do plano?")) return
+      try {
+        await api("DELETE", `/itensPlano/${ip.cd_item_plano}`)
+        aviso("Item do plano excluído")
+        await carregarItensPlano()
+      } catch (err) {
+        aviso(err.message, "erro")
+      }
+    }
+
+    $("#tbItensPlano").addEventListener("click", e => {
+      const botao = e.target.closest("button[data-ip]")
+      if (!botao) return
+      const ip = dados.itensPlano.find(x => x.cd_item_plano === Number(botao.dataset.id))
+      if (!ip) return
+      const acao = botao.dataset.ip
+      if (acao === "entregar") abrirMovimento(ip, "ENTREGA")
+      if (acao === "revogar") abrirMovimento(ip, "REVOGACAO")
+      if (acao === "qtd") abrirAlterarQtd(ip)
+      if (acao === "historico") abrirHistorico(ip)
+      if (acao === "excluir") excluirItemPlano(ip)
+    })
+
+    $("#formItemPlano").addEventListener("submit", async e => {
+      e.preventDefault()
+      const f = e.target
+      const body = {
+        cd_plano_investimento: Number(f.cd_plano_investimento.value),
+        cd_centro_custo: Number(f.cd_centro_custo.value),
+        cd_item: Number(f.cd_item.value),
+        qtd_total: Number(f.qtd_total.value)
+      }
+      try {
+        await api("POST", "/itensPlano", body)
+        aviso("Item adicionado ao plano")
+        f.qtd_total.value = ""
+        await carregarItensPlano()
+      } catch (err) {
+        aviso(err.message, "erro")
+      }
+    })
+
+    $("#filtroPlano").addEventListener("change", () => {
+      carregarItensPlano().catch(err => aviso(err.message, "erro"))
+    })
+
+    const ABAS = ["itensPlano", ...Object.keys(CADASTROS)]
+
+    async function abrirAba(aba) {
+      document.querySelectorAll("#abas button").forEach(b => b.classList.toggle("ativa", b.dataset.aba === aba))
+      document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== `aba-${aba}`)
+      history.replaceState(null, "", "#" + aba)
+      try {
+        if (aba === "itensPlano") {
+          await carregarApoio()
+          await carregarItensPlano()
+        } else {
+          await carregarCadastro(aba)
+        }
+      } catch (err) {
+        aviso(err.message, "erro")
+      }
+    }
+
+    $("#abas").addEventListener("click", e => {
+      const botao = e.target.closest("button[data-aba]")
+      if (botao) abrirAba(botao.dataset.aba)
+    })
+
+    $("#sair").addEventListener("click", async () => {
+      try { await api("POST", "/logout") } catch {}
+      location.href = "/"
+    })
+
+    async function iniciar() {
+      try {
+        const usuario = await api("GET", "/user")
+        $("#nomeUsuario").textContent = usuario.nm_usuario
+      } catch {
+        location.href = "/"
+        return
+      }
+      Object.keys(CADASTROS).forEach(montarCadastro)
+      const inicial = location.hash.slice(1)
+      abrirAba(ABAS.includes(inicial) ? inicial : "itensPlano")
+    }
+
+    iniciar()
+  </script>
 </body>
 </html>
